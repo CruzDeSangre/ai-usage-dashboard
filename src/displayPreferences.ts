@@ -1,9 +1,11 @@
 export type UsageDisplayMode = "used" | "remaining";
 export type DateFormat = "mm-dd" | "dd-mm";
+export type WindowOrder = "week-first" | "hours-first";
 
 export interface DisplayPreferences {
   usageDisplayMode: UsageDisplayMode;
   dateFormat: DateFormat;
+  windowOrder: WindowOrder;
 }
 
 const STORAGE_KEY = "ai-usage-dashboard.display-preferences.v1";
@@ -11,6 +13,7 @@ const STORAGE_KEY = "ai-usage-dashboard.display-preferences.v1";
 export const DEFAULT_DISPLAY_PREFERENCES: DisplayPreferences = {
   usageDisplayMode: "used",
   dateFormat: "mm-dd",
+  windowOrder: "week-first",
 };
 
 export function clampPercent(value: number): number {
@@ -41,6 +44,7 @@ export function loadDisplayPreferences(): DisplayPreferences {
     return {
       usageDisplayMode: parsed.usageDisplayMode === "remaining" ? "remaining" : "used",
       dateFormat: parsed.dateFormat === "dd-mm" ? "dd-mm" : "mm-dd",
+      windowOrder: parsed.windowOrder === "hours-first" ? "hours-first" : "week-first",
     };
   } catch {
     return DEFAULT_DISPLAY_PREFERENCES;

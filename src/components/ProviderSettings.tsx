@@ -1,7 +1,7 @@
 import { Check, KeyRound, Save, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ArtSkin } from "../ipTheme";
-import type { DateFormat, UsageDisplayMode } from "../displayPreferences";
+import type { DateFormat, UsageDisplayMode, WindowOrder } from "../displayPreferences";
 import type { EnabledProviders, WindowMode } from "../types";
 
 // Grok and Cursor are one X toggle: on The X Subscription they share one
@@ -13,6 +13,7 @@ const PROVIDERS: Array<{ id: string; keys: Array<keyof EnabledProviders>; label:
   { id: "x", keys: ["grok", "cursor"], label: "X · GROK + CURSOR", code: "SYS-04" },
   { id: "antigravity", keys: ["antigravity"], label: "ANTIGRAVITY", code: "SYS-06" },
   { id: "opencodego", keys: ["opencodego"], label: "OPENCODE GO", code: "SYS-07" },
+  { id: "mistral", keys: ["mistral"], label: "MISTRAL VIBE", code: "SYS-08" },
 ];
 
 const PROVIDER_KEYS = PROVIDERS.flatMap(({ keys }) => keys);
@@ -37,6 +38,11 @@ const DATE_FORMATS: Array<{ value: DateFormat; label: string; code: string }> = 
   { value: "dd-mm", label: "DD-MM", code: "DM" },
 ];
 
+const WINDOW_ORDERS: Array<{ value: WindowOrder; label: string; code: string }> = [
+  { value: "week-first", label: "WEEK FIRST", code: "7D → 5H" },
+  { value: "hours-first", label: "HOURS FIRST", code: "5H → 7D" },
+];
+
 export function ProviderSettings({
   value,
   windowMode,
@@ -44,6 +50,7 @@ export function ProviderSettings({
   artSkin,
   usageDisplayMode,
   dateFormat,
+  windowOrder,
   judgeDemo,
   deepseekKeySaved,
   onClose,
@@ -56,6 +63,7 @@ export function ProviderSettings({
   artSkin: ArtSkin;
   usageDisplayMode: UsageDisplayMode;
   dateFormat: DateFormat;
+  windowOrder: WindowOrder;
   judgeDemo: boolean;
   /** Config holds a key (an environment key cannot be cleared here). */
   deepseekKeySaved: boolean;
@@ -69,6 +77,7 @@ export function ProviderSettings({
     clearDeepseekApiKey?: boolean,
     usageDisplayMode?: UsageDisplayMode,
     dateFormat?: DateFormat,
+    windowOrder?: WindowOrder,
   ) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(value);
@@ -82,6 +91,7 @@ export function ProviderSettings({
   const [usageDisplayModeTouched, setUsageDisplayModeTouched] = useState(false);
   const [draftDateFormat, setDraftDateFormat] = useState<DateFormat>(dateFormat);
   const [dateFormatTouched, setDateFormatTouched] = useState(false);
+  const [draftWindowOrder, setDraftWindowOrder] = useState<WindowOrder>(windowOrder);
   const [deepseekApiKey, setDeepseekApiKey] = useState("");
   const [clearDeepseekKey, setClearDeepseekKey] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -121,6 +131,7 @@ export function ProviderSettings({
         artSkinTouched ||
         usageDisplayModeTouched ||
         dateFormatTouched ||
+        draftWindowOrder !== windowOrder ||
         keyToSave ||
         clearDeepseekKey
       ) {
@@ -133,6 +144,7 @@ export function ProviderSettings({
           clearDeepseekKey || undefined,
           usageDisplayModeTouched ? draftUsageDisplayMode : undefined,
           dateFormatTouched ? draftDateFormat : undefined,
+          draftWindowOrder !== windowOrder ? draftWindowOrder : undefined,
         );
       }
       setDeepseekApiKey("");
@@ -311,6 +323,28 @@ export function ProviderSettings({
                   </span>
                   <span className="window-mode-name">{format.label}</span>
                   <span className="window-mode-code">{format.code}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="window-mode-options" disabled={saving}>
+            <legend className="settings-section-label">QUOTA WINDOW ORDER</legend>
+            <div className="window-mode-grid" role="radiogroup" aria-label="Quota window order">
+              {WINDOW_ORDERS.map((order) => (
+                <label className={`window-mode-option${draftWindowOrder === order.value ? " is-selected" : ""}`} key={order.value}>
+                  <input
+                    type="radio"
+                    name="windowOrder"
+                    value={order.value}
+                    checked={draftWindowOrder === order.value}
+                    onChange={() => setDraftWindowOrder(order.value)}
+                  />
+                  <span className="window-mode-check" aria-hidden>
+                    <Check size={14} strokeWidth={3} />
+                  </span>
+                  <span className="window-mode-name">{order.label}</span>
+                  <span className="window-mode-code">{order.code}</span>
                 </label>
               ))}
             </div>

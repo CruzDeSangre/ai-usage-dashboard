@@ -13,6 +13,7 @@ import type {
   CursorService,
   DeepSeekService,
   GrokService,
+  MistralService,
   OpenCodeGoService,
 } from "../types";
 import type { GridSlot, PlanSize } from "../planLayout";
@@ -22,6 +23,7 @@ import {
   formatDisplayPercent,
   type DateFormat,
   type UsageDisplayMode,
+  type WindowOrder,
 } from "../displayPreferences";
 import { cornerMascotSrc, mascotMood, mascotSrc, peakPercent } from "../mascot";
 import { RingGauge, type RingWindow } from "./RingGauge";
@@ -29,7 +31,7 @@ import { StatusChip } from "./StatusChip";
 import { CornerBrackets } from "./CornerBrackets";
 import { UsageBars } from "./UsageBars";
 
-type Kind = "codex" | "claude" | "deepseek" | "grok" | "cursor" | "antigravity" | "opencodego";
+type Kind = "codex" | "claude" | "deepseek" | "grok" | "cursor" | "antigravity" | "opencodego" | "mistral";
 
 type AnyService = (
   | CodexService
@@ -38,6 +40,7 @@ type AnyService = (
   | GrokService
   | CursorService
   | AntigravityService
+  | MistralService
   | OpenCodeGoService
 ) & {
   plan?: string;
@@ -143,7 +146,7 @@ function toneOfPeak(peak: number | null): "ok" | "warn" | "danger" | undefined {
   return "ok";
 }
 
-function windowsFor(kind: Kind, service: AnyService): {
+function windowsFor(kind: Kind, service: AnyService, windowOrder: WindowOrder): {
   outer?: GaugeWindow;
   inner?: GaugeWindow;
   extra: GaugeWindow[];
@@ -151,7 +154,13 @@ function windowsFor(kind: Kind, service: AnyService): {
   /** Bar-meter rows when they differ from the ring legend. */
   bars?: GaugeWindow[];
 } {
+  const shortFirst = windowOrder === "hours-first";
   if (kind === "deepseek") return { extra: [] };
+
+  if (kind === "mistral") {
+    const month = windowOf("MONTH", service.monthlyPercent, service.monthlyResetLocal);
+    return { outer: month, extra: [] };
+  }
 
   if (kind === "grok") {
     const period = windowOf(service.periodLabel ?? "PERIOD", service.usagePercent, service.usageResetLocal);
@@ -213,7 +222,7 @@ function windowsFor(kind: Kind, service: AnyService): {
     const seven = windowOf("7D", service.weeklyPercent, service.weeklyResetLocal);
     const five = windowOf("5H", service.rollingPercent, service.rollingResetLocal);
     const month = windowOf("MONTH", service.monthlyPercent, service.monthlyResetLocal);
-    const [outer, inner, ...rest] = [seven, five, month].filter(
+    const [outer, inner, ...rest] = (shortFirst ? [five, seven, month] : [seven, five, month]).filter(
       (win): win is GaugeWindow => Boolean(win),
     );
     return { outer, inner, extra: rest };
@@ -230,12 +239,12 @@ function windowsFor(kind: Kind, service: AnyService): {
       const tag = (group: string, wins: (GaugeWindow | undefined)[]): GaugeWindow[] =>
         wins.filter((win): win is GaugeWindow => Boolean(win)).map((win) => ({ ...win, group }));
       const lanes = [
-        ...tag("GEMINI", [geminiSeven, geminiFive]),
-        ...tag("CLAUDE · GPT", [claudeSeven, claudeFive]),
+        ...tag("GEMINI", shortFirst ? [geminiFive, geminiSeven] : [geminiSeven, geminiFive]),
+        ...tag("CLAUDE · GPT", shortFirst ? [claudeFive, claudeSeven] : [claudeSeven, claudeFive]),
         ...tag("ARGON", [argonSeven]),
       ];
-      // The ring draws Gemini (7D outside, 5H inside), whose 7D is the
-      // readout; without Gemini it falls back to the next group listed.
+      // The ring draws Gemini in the chosen order; without Gemini it
+      // falls back to the next group listed.
       const ringGroup = lanes[0]?.group;
       const ringed = lanes.filter((win) => win.group === ringGroup);
       const [outer, inner] = ringed.length > 0 ? ringed : lanes;
@@ -254,7 +263,9 @@ function windowsFor(kind: Kind, service: AnyService): {
   if (kind === "claude" && extra && !five && !seven) {
     return { outer: extra, extra: [] };
   }
-  if (seven && five) return { outer: seven, inner: five, extra: [] };
+  if (seven && five) return shortFirst
+    ? { outer: five, inner: seven, extra: [] }
+    : { outer: seven, inner: five, extra: [] };
   return { outer: seven ?? five ?? extra, extra: [] };
 }
 
@@ -334,6 +345,7 @@ export function ServicePanel({
   artSkin = "ip",
   usageDisplayMode = "used",
   dateFormat = "mm-dd",
+  windowOrder = "week-first",
   topBarCover,
 }: {
   kind: Kind;
@@ -346,6 +358,7 @@ export function ServicePanel({
   artSkin?: ArtSkin;
   usageDisplayMode?: UsageDisplayMode;
   dateFormat?: DateFormat;
+  windowOrder?: WindowOrder;
   /** IP-skin clock/buttons floating over this card's header. */
   topBarCover?: "clock" | "controls" | "both";
 }) {
@@ -371,17 +384,20 @@ export function ServicePanel({
   const peak = peakPercent(percents);
   const portrait = artSkin === "ip" ? mascotSrc(kind, mood, artSkin) : "";
   const cornerPortrait = artSkin === "ip" ? cornerMascotSrc(kind, mood) : undefined;
-  const { outer, inner, extra, legend: orderedLegend, bars } = windowsFor(kind, service);
+  const { outer, inner, extra, legend: orderedLegend, bars } = windowsFor(kind, service, windowOrder);
   const legend =
     orderedLegend ??
     [outer, inner, ...extra].filter((win): win is GaugeWindow => Boolean(win));
-  // The headline figure is the first 7D window (Gemini's on Antigravity);
-  // cards without one show their busiest window.
+  // The headline follows the preferred quota period; cards without it
+  // retain their weekly or busiest-window fallback.
   // Four or more grouped chips (Antigravity) put a short reset on the chip's
   // own line so the legend still fits two rows.
   const compactLegend = legend.length >= 4 && legend.some((win) => win.group);
-  const sevenDay = (bars ?? legend).find((win) => win.label === "7D" && !win.unknown);
-  const headline = sevenDay?.percent ?? peak;
+  const primaryLabel = windowOrder === "hours-first" ? "5H" : "7D";
+  const knownWindows = (bars ?? legend).filter((win) => !win.unknown);
+  const featured = knownWindows.find((win) => win.label === primaryLabel)
+    ?? knownWindows.find((win) => win.label === "7D");
+  const headline = featured?.percent ?? peak;
   const meter: "ring" | "bar" = artSkin !== "ip" || wide ? "bar" : "ring";
   const resetCredits = service.resetCreditsAvailable;
   const ringOuter = outer?.unknown ? undefined : outer;
@@ -393,7 +409,8 @@ export function ServicePanel({
       kind === "claude" ||
       kind === "grok" ||
       kind === "cursor" ||
-      kind === "antigravity") &&
+      kind === "antigravity" ||
+      kind === "mistral") &&
     Boolean(planLabel) &&
     !(artSkin === "ip" && planLabel?.trim().toUpperCase() === title.toUpperCase());
   const panelTone =
@@ -547,7 +564,7 @@ export function ServicePanel({
           <UsageBars
             skin={artSkin === "ip" ? "ip" : "ring"}
             windows={kind === "deepseek" ? [] : (bars ?? legend)}
-            featuredLabel="7D"
+            featuredLabel={featured?.label ?? primaryLabel}
             mood={mood}
             ariaLabel={ariaLabel}
             usageDisplayMode={usageDisplayMode}
