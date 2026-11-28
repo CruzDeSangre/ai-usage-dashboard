@@ -20,6 +20,7 @@ import {
   saveDisplayPreferences,
   type DateFormat,
   type UsageDisplayMode,
+  type WindowOrder,
 } from "./displayPreferences";
 import {
   computePanelLayout,
@@ -397,6 +398,7 @@ export default function App() {
       clearDeepseekApiKey?: boolean,
       nextUsageDisplayMode?: UsageDisplayMode,
       nextDateFormat?: DateFormat,
+      nextWindowOrder?: WindowOrder,
     ) => {
       try {
         const backendChanged =
@@ -437,11 +439,12 @@ export default function App() {
           setDeepseekKeySaved(saved.deepseekKeySaved);
         }
 
-        if (nextUsageDisplayMode !== undefined || nextDateFormat !== undefined) {
+        if (nextUsageDisplayMode !== undefined || nextDateFormat !== undefined || nextWindowOrder !== undefined) {
           setDisplayPreferences((current) => {
             const next = {
               usageDisplayMode: nextUsageDisplayMode ?? current.usageDisplayMode,
               dateFormat: nextDateFormat ?? current.dateFormat,
+              windowOrder: nextWindowOrder ?? current.windowOrder,
             };
             saveDisplayPreferences(next);
             return next;
@@ -505,6 +508,7 @@ export default function App() {
               artSkin={artSkin}
               usageDisplayMode={displayPreferences.usageDisplayMode}
               dateFormat={displayPreferences.dateFormat}
+           windowOrder={displayPreferences.windowOrder}
             />
           ))}
           {enabledCount === 0 && (
@@ -534,6 +538,7 @@ export default function App() {
           artSkin={artSkin}
           usageDisplayMode={displayPreferences.usageDisplayMode}
           dateFormat={displayPreferences.dateFormat}
+              windowOrder={displayPreferences.windowOrder}
           judgeDemo={judgeDemo}
           deepseekKeySaved={deepseekKeySaved}
           onClose={closeSettings}

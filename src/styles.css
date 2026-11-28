@@ -1005,15 +1005,16 @@ body {
   flex: 0 0 44px;
 }
 .settings-section-label {
-  padding: 0 0 10px;
+  padding: 0 0 8px;
   color: var(--muted);
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.08em;
 }
 .window-mode-options {
-  margin: 0;
-  padding: 18px 0 4px;
+  margin: 16px 0 0;
+  padding: 0;
+  min-inline-size: 0;
   border: 0;
 }
 .window-mode-grid {
@@ -1073,8 +1074,9 @@ body {
   font-size: 10px;
 }
 .provider-options {
-  margin: 0;
-  padding: 18px 0;
+  margin: 16px 0 0;
+  padding: 0;
+  min-inline-size: 0;
   border: 0;
 }
 .provider-grid {
@@ -1083,8 +1085,9 @@ body {
   gap: 10px;
 }
 .performance-options {
-  margin: 0;
-  padding: 14px 0 4px;
+  margin: 16px 0 0;
+  padding: 0;
+  min-inline-size: 0;
   border: 0;
 }
 .provider-option {
@@ -1167,8 +1170,9 @@ body {
   opacity: 0.65;
 }
 .credential-options {
-  margin: 0;
-  padding: 0 0 18px;
+  margin: 16px 0 0;
+  padding: 0;
+  min-inline-size: 0;
   border: 0;
 }
 .credential-field {

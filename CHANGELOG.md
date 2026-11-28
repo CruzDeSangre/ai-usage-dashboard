@@ -2,6 +2,72 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.9.7] - 2026-11-20
+
+### Security
+
+- Updated `rusqlite` from 0.32.1 to 0.41.1 (bundling `libsqlite3-sys` 0.39.1)
+  to address `RUSTSEC-2026-0459` / `CVE-2026-119375`.
+- Updated `rustix` from 1.1.4 to 1.1.6 to address `RUSTSEC-2026-0486`.
+
+### Changed
+
+- Release upgrade checks use 0.9.6 as the baseline.
+
+## [0.9.6] - 2026-11-20
+
+### Fixed
+
+- Claude on macOS: the login is read from the Keychain item
+  `Claude Code-credentials`, where Claude Code stores the default profile,
+  before the `~/.claude` files. The card previously showed `LOGIN REQUIRED`
+  on a Mac with no credential file. Renewal through the `claude` command works
+  for the Keychain login too.
+- Claude: saved limit resets ("Reset for free") show again. The usage
+  endpoint now returns them only to a request that identifies as a recent
+  Claude Code CLI, so the usage request sends
+  `claude-cli/<version> (external, cli)` as its user agent instead of the
+  browser one. The version is the newer of `claude --version` (read through
+  `claudeCodeCommand`, at most every six hours) and 2.1.323.
+- A cached window whose reset time has passed no longer shows its old
+  percentage and reset label. The same applies to a saved-reset count past
+  its earliest expiry.
+- Antigravity: an access token refreshed in memory, and the OAuth client that
+  worked, are reused until the token expires instead of scanning the `agy`
+  binary and asking Google again on every refresh.
+
+### Added
+
+- `diagnostics.log` beside `state.json`: one line each time a provider's
+  outcome changes, plus the reason a Claude or Antigravity login renewal
+  failed. No tokens, keys, or response bodies; 256 KiB with one older copy.
+
+### Changed
+
+- Release upgrade checks use 0.9.5 as the baseline.
+
+## [0.9.5] - 2026-11-08
+
+### Fixed
+
+- Antigravity: refreshing an expired access token works again with `agy` 1.4
+  and later. Those binaries place the OAuth client secret beside a few
+  identifier bytes, so the scanned run was 33 or 36 characters instead of 28
+  and Google returned `invalid_client`. Secret candidates now try the
+  standard lengths (28, 24, 32, 36) before the raw run.
+- Grok: right after a weekly reset, a unified X pool response with no usage
+  figures stays one X pool card at 0% inside its current period instead of
+  splitting into Grok and Cursor at `--%`.
+- With only Cursor enabled, a cached X pool card counts as cached data, so the
+  summary is partial rather than empty.
+
+### Changed
+
+- Dependencies: reqwest 0.13.4 (form encoding opt-in), dirs 7.0.0, tokio
+  1.54.1 (1.54.0 was yanked for RUSTSEC-2026-0384), serde_json 1.0.154, tauri-build 2.7.2, lucide-react 1.57.0,
+  @fontsource/jetbrains-mono 5.3.0, postcss 8.5.31, playwright 1.64.1.
+- Release upgrade checks use 0.9.4 as the baseline.
+
 ## [0.9.4] - 2026-10-19
 
 ### Added
